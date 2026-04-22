@@ -1,0 +1,835 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Maritime Command Center</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+:root { --navy: #0d1b2a; --teal: #2a6b7d; --light: #e8f4f8; --success: #2ecc71; --warning: #f39c12; --danger: #e74c3c; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--navy); color: #333; }
+.container { max-width: 1000px; margin: 0 auto; padding: 20px; }
+h1 { color: white; margin-bottom: 20px; }
+.tabs { display: flex; gap: 8px; margin-bottom: 20px; overflow-x: auto; flex-wrap: nowrap; align-items: center; padding: 0 0 10px 0; }
+.tab-btn { display: inline-flex !important; width: auto !important; padding: 8px 12px !important; margin: 0 !important; background: rgba(255,255,255,0.2); color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 11px; white-space: nowrap; flex-shrink: 0; border: 1px solid rgba(255,255,255,0.3); }
+.tab-btn.active { background: var(--teal); border-color: var(--teal); }
+.section { display: none; }
+.section.active { display: block; }
+.card { background: white; padding: 20px; border-radius: 12px; margin-bottom: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.2); }
+.card h2 { color: var(--navy); margin-bottom: 15px; font-size: 18px; }
+.card h3 { color: var(--teal); margin-top: 15px; margin-bottom: 10px; font-size: 15px; }
+button { display: block; width: 100%; padding: 14px; margin: 10px 0; font-size: 15px; font-weight: 600; border: none; border-radius: 8px; cursor: pointer; }
+.btn-primary { background: var(--teal); color: white; }
+.btn-secondary { background: var(--light); color: var(--navy); }
+.btn-danger { background: var(--danger); color: white; }
+.btn-success { background: var(--success); color: white; }
+input, textarea, select { width: 100%; padding: 12px; margin: 10px 0; border: 1px solid #ddd; border-radius: 6px; font-size: 15px; }
+label { display: block; font-weight: 600; margin-top: 12px; color: var(--navy); font-size: 13px; }
+.list-item { background: #f9f9f9; padding: 15px; border-radius: 8px; margin-bottom: 10px; border-left: 4px solid var(--teal); display: flex; justify-content: space-between; align-items: center; }
+.list-item-info { flex: 1; }
+.list-item-title { font-weight: 600; color: var(--navy); font-size: 14px; }
+.list-item-subtitle { font-size: 12px; color: #999; margin-top: 4px; }
+.progress-bar { width: 100%; height: 8px; background: #ddd; border-radius: 4px; overflow: hidden; margin: 10px 0; }
+.progress-fill { height: 100%; background: var(--success); }
+.status { padding: 15px; border-radius: 8px; margin: 15px 0; font-weight: 600; text-align: center; font-size: 16px; }
+.status.pass { background: #e8f5e9; color: #2e7d32; }
+.status.fail { background: #ffebee; color: #c62828; }
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+.modal-overlay { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.7); z-index: 999; }
+.modal-overlay.show { display: flex; align-items: flex-end; }
+.modal-box { background: white; width: 100%; padding: 20px; border-radius: 16px 16px 0 0; max-height: 90vh; overflow-y: auto; }
+.close-btn { float: right; background: none; border: none; font-size: 24px; color: #999; cursor: pointer; }
+details { background: #f5f5f5; padding: 12px; margin: 8px 0; border-radius: 6px; border-left: 3px solid var(--teal); }
+summary { font-weight: 600; cursor: pointer; user-select: none; font-size: 14px; }
+.score-buttons { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin: 15px 0; }
+.score-btn { aspect-ratio: 1; font-size: 18px; font-weight: 700; border: 2px solid #ddd; background: white; border-radius: 8px; cursor: pointer; }
+.score-btn.selected { background: var(--teal); color: white; border-color: var(--teal); }
+.crew-badge { display: inline-block; background: var(--teal); color: white; padding: 6px 12px; border-radius: 20px; margin: 4px; font-size: 12px; }
+.crew-badge .remove { margin-left: 6px; cursor: pointer; font-weight: 700; }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <h1>⚓ Maritime Command Center</h1>
+
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab(event, 'dashboard')">📋 Dashboard</button>
+    <button class="tab-btn" onclick="switchTab(event, 'assessment')">🎯 Assessment</button>
+    <button class="tab-btn" onclick="switchTab(event, 'voyage')">⛵ Voyage Log</button>
+    <button class="tab-btn" onclick="switchTab(event, 'progress')">📊 Progress</button>
+    <button class="tab-btn" onclick="switchTab(event, 'crew')">👥 Crew</button>
+    <button class="tab-btn" onclick="switchTab(event, 'students')">🧑‍🎓 Students</button>
+  </div>
+
+  <!-- DASHBOARD -->
+  <div id="dashboard" class="section active">
+    <div class="card">
+      <h2>Command Center</h2>
+      <p><strong>Students:</strong> <span id="studentCount">0</span> | <strong>Assessments:</strong> <span id="assessmentCount">0</span> | <strong>Certificates:</strong> <span id="certCount">0</span></p>
+      <button class="btn-primary" onclick="showAddStudentModal()">➕ Add Student</button>
+      <button class="btn-primary" onclick="showStartAssessmentModal()">🎯 Start Assessment</button>
+      <button class="btn-secondary" onclick="showVoyageLogModal()">⛵ Log Sea Time</button>
+    </div>
+
+    <div class="card">
+      <h2>Recent Activity</h2>
+      <div id="recentActivity" style="font-size: 13px; color: #666;">No activity</div>
+    </div>
+
+    <div class="card">
+      <h2>Students</h2>
+      <div id="studentsList"></div>
+    </div>
+  </div>
+
+  <!-- ASSESSMENT -->
+  <div id="assessment" class="section">
+    <div id="assessmentContent"></div>
+  </div>
+
+  <!-- PROGRESS -->
+  <div id="progress" class="section">
+    <div class="card">
+      <h2>Student Progress</h2>
+      <select id="progressStudent" onchange="showProgress()">
+        <option value="">-- Select Student --</option>
+      </select>
+      <div id="progressContent" style="margin-top: 20px;"></div>
+    </div>
+  </div>
+
+  <!-- VOYAGE LOG -->
+  <div id="voyage" class="section">
+    <div class="card">
+      <h2>USCG Voyage Record</h2>
+      <button class="btn-primary" onclick="showVoyageLogModal()">New Voyage Log Entry</button>
+      <div id="voyageList" style="margin-top: 15px;"></div>
+    </div>
+  </div>
+
+  <!-- CREW ROSTER -->
+  <div id="crew" class="section">
+    <div class="card">
+      <h2>Crew Roster</h2>
+      <p style="font-size: 12px; color: #666; margin-bottom: 15px;">Manage crew member information</p>
+      <button class="btn-primary" onclick="showAddCrewModal()">➕ Add Crew Member</button>
+      <div id="crewList" style="margin-top: 20px;"></div>
+    </div>
+  </div>
+
+  <!-- STUDENTS -->
+  <div id="students" class="section">
+    <div class="card">
+      <h2>Student Profiles</h2>
+      <button class="btn-primary" style="width: 100%; margin: 15px 0;" onclick="showAddStudentModal()">➕ Add Student</button>
+      
+      <h3 style="margin-top: 20px; margin-bottom: 15px;">All Students</h3>
+      <div id="allStudentsList" style="margin-top: 10px;">No students yet</div>
+    </div>
+  </div>
+</div>
+
+<!-- MODALS -->
+<div class="modal-overlay" id="addStudentModal">
+  <div class="modal-box">
+    <button class="close-btn" onclick="closeModal('addStudentModal')">✕</button>
+    <h2>Add Student</h2>
+    
+    <label><strong>Full Name</strong> <span style="color: var(--danger);">*</span></label>
+    <input type="text" id="newStudentName" placeholder="Student full name">
+    
+    <label><strong>Phone Number</strong> <span style="color: var(--danger);">*</span></label>
+    <input type="tel" id="newStudentPhone" placeholder="Contact phone">
+    
+    <label><strong>Address</strong> <span style="color: var(--danger);">*</span></label>
+    <textarea id="newStudentAddress" style="min-height: 60px;" placeholder="Street, City, State, ZIP"></textarea>
+    
+    <label><strong>Vessel Name</strong> <span style="color: var(--danger);">*</span></label>
+    <input type="text" id="newStudentVessel" placeholder="Vessel name">
+    
+    <label><strong>Vessel Location/Home Port</strong> <span style="color: var(--danger);">*</span></label>
+    <input type="text" id="newStudentLocation" placeholder="e.g., Pensacola, FL">
+    
+    <label><strong>Emergency Contact Name</strong> <span style="color: var(--danger);">*</span></label>
+    <input type="text" id="newStudentEmergencyName" placeholder="Emergency contact name">
+    
+    <label><strong>Emergency Contact Phone</strong> <span style="color: var(--danger);">*</span></label>
+    <input type="tel" id="newStudentEmergencyPhone" placeholder="Emergency contact phone">
+    
+    <p style="font-size: 12px; color: #999; margin: 15px 0;"><span style="color: var(--danger);">*</span> = Required field</p>
+    
+    <button class="btn-primary" onclick="saveStudent()">Save Student</button>
+  </div>
+</div>
+
+<div class="modal-overlay" id="startAssessmentModal">
+  <div class="modal-box">
+    <button class="close-btn" onclick="closeModal('startAssessmentModal')">✕</button>
+    <h2>Start Assessment</h2>
+    <label>Student</label>
+    <select id="assessmentStudent"></select>
+    <label>Type</label>
+    <select id="assessmentType">
+      <option value="sailing">Sailing Seamanship</option>
+      <option value="powerboat">Powerboat Seamanship</option>
+    </select>
+    <label>Student's Vessel</label>
+    <input type="text" id="assessmentVessel">
+    <button class="btn-primary" onclick="startAssessment()">Begin</button>
+  </div>
+</div>
+
+<div class="modal-overlay" id="addCrewModal">
+  <div class="modal-box">
+    <button class="close-btn" onclick="closeModal('addCrewModal')">✕</button>
+    <h2>Add Crew Member</h2>
+    <label>Full Name</label>
+    <input type="text" id="crewFullName">
+    <label>Phone Number</label>
+    <input type="tel" id="crewPhone">
+    <label>Address</label>
+    <textarea id="crewAddress" style="min-height: 60px;" placeholder="Street, City, State, ZIP"></textarea>
+    <label>Emergency Contact Name</label>
+    <input type="text" id="crewEmergencyName">
+    <label>Emergency Contact Phone</label>
+    <input type="tel" id="crewEmergencyPhone">
+    <button class="btn-primary" onclick="saveCrewMember()">Save Crew Member</button>
+  </div>
+</div>
+
+<div class="modal-overlay" id="voyageLogModal">
+  <div class="modal-box">
+    <button class="close-btn" onclick="closeModal('voyageLogModal')">✕</button>
+    <h2>USCG Voyage Log</h2>
+    
+    <label>Start Date & Time</label>
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+      <input type="date" id="voyageStartDate">
+      <input type="time" id="voyageStartTime">
+    </div>
+    <label>End Date & Time</label>
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+      <input type="date" id="voyageEndDate">
+      <input type="time" id="voyageEndTime">
+    </div>
+    
+    <label>Departure Location</label>
+    <input type="text" id="voyageDeparture" placeholder="e.g., Pensacola, FL">
+    <label>Destination Location</label>
+    <input type="text" id="voyageDestination" placeholder="e.g., New Orleans, LA">
+    
+    <label>Waypoints/Stops Along Route</label>
+    <textarea id="voyageWaypoints" placeholder="e.g., Point aux Chenes, LA&#10;Morgan City, LA&#10;Atchafalaya River" style="min-height: 80px;"></textarea>
+    
+    <div class="grid-2">
+      <div>
+        <label>Fuel Consumed (gal)</label>
+        <input type="number" id="voyageFuel" step="0.1">
+      </div>
+      <div>
+        <label>Engine Hours</label>
+        <input type="number" id="voyageEngineHours" step="0.1">
+      </div>
+    </div>
+    
+    <div class="grid-2">
+      <div>
+        <label>Wind (knots)</label>
+        <input type="text" id="voyageWind" placeholder="e.g., 10-15">
+      </div>
+      <div>
+        <label>Sea State (ft)</label>
+        <input type="text" id="voyageSeas" placeholder="e.g., 2-3">
+      </div>
+    </div>
+    
+    <label>Purpose</label>
+    <select id="voyagePurpose" onchange="toggleVoyageStudentField()">
+      <option value="instruction">Instruction</option>
+      <option value="delivery">Boat Delivery</option>
+      <option value="charter">Charter Captain</option>
+      <option value="personal">Personal Use</option>
+      <option value="maintenance">Maintenance</option>
+    </select>
+    
+    <div id="studentFieldContainer" style="display: none;">
+      <label>Student</label>
+      <select id="voyageStudent"></select>
+    </div>
+    
+    <label>Crew Members</label>
+    <div id="crewSelection" style="background: #f5f5f5; padding: 12px; border-radius: 6px; margin-bottom: 10px;">
+      <div id="selectedCrewDisplay" style="margin-bottom: 10px;"></div>
+      <select id="crewDropdown" onchange="addCrewToVoyage()">
+        <option value="">-- Add Crew Member --</option>
+      </select>
+    </div>
+    
+    <label>Notes/Incidents</label>
+    <textarea id="voyageNotes" style="min-height: 80px;"></textarea>
+    
+    <button class="btn-primary" onclick="saveVoyageLog()">Save Voyage Log</button>
+  </div>
+</div>
+
+<script>
+const competencies = {
+  A1: { code: 'A1', section: 'A', title: 'Pre-Departure Safety Briefing', sailOnly: false },
+  A2: { code: 'A2', section: 'A', title: 'Safety Equipment Location & Use', sailOnly: false },
+  A3: { code: 'A3', section: 'A', title: 'Vessel Systems — Engine', sailOnly: false },
+  A4: { code: 'A4', section: 'A', title: 'VHF Radio Operation & MAYDAY', sailOnly: false },
+  A5: { code: 'A5', section: 'A', title: 'Float Plan & Emergency Contacts', sailOnly: false },
+  B1: { code: 'B1', section: 'B', title: 'Departure from Slip/Dock', sailOnly: false },
+  B2: { code: 'B2', section: 'B', title: 'Maneuvering in Close Quarters', sailOnly: false },
+  B3: { code: 'B3', section: 'B', title: 'Sail Handling — Hoisting, Trimming, Reefing', sailOnly: true },
+  B4: { code: 'B4', section: 'B', title: 'Tacking & Jibing', sailOnly: false },
+  B5: { code: 'B5', section: 'B', title: 'Docking — Approach & Execution', sailOnly: false },
+  B6: { code: 'B6', section: 'B', title: 'Anchoring — Selection, Set & Retrieval', sailOnly: false },
+  B7: { code: 'B7', section: 'B', title: 'MOB Recognition & Response', sailOnly: false },
+  C1: { code: 'C1', section: 'C', title: 'Chart Reading & Interpretation', sailOnly: false },
+  C2: { code: 'C2', section: 'C', title: 'Compass Use & Course Steering', sailOnly: false },
+  C3: { code: 'C3', section: 'C', title: 'GPS / Chartplotter Operation', sailOnly: false },
+  C4: { code: 'C4', section: 'C', title: 'Aids to Navigation — Identification', sailOnly: false },
+  C5: { code: 'C5', section: 'C', title: 'Tides, Currents & Passage Planning', sailOnly: false },
+  D1: { code: 'D1', section: 'D', title: 'Navigation Rules — Basic Application', sailOnly: false },
+  D2: { code: 'D2', section: 'D', title: 'Vessel Hierarchy & Give-Way Duties', sailOnly: false },
+  D3: { code: 'D3', section: 'D', title: 'Sound Signals — Knowledge & Use', sailOnly: false },
+  D4: { code: 'D4', section: 'D', title: 'Navigation Lights — Identification', sailOnly: false },
+  D5: { code: 'D5', section: 'D', title: 'Weather Assessment & Go/No-Go Decision', sailOnly: false },
+  D6: { code: 'D6', section: 'D', title: 'Distress Signals & Emergency Procedures', sailOnly: false }
+};
+
+let data = { students: [], assessments: [], voyageLogs: [], certificates: [], crewMembers: [] };
+let currentAssessment = null;
+let voyageCrewSelected = [];
+
+function loadData() {
+  const stored = localStorage.getItem('maritimeData');
+  if (stored) try { data = JSON.parse(stored); } catch(e) { console.error(e); }
+  updateAllUI();
+}
+
+function saveData() {
+  localStorage.setItem('maritimeData', JSON.stringify(data));
+  updateAllUI();
+}
+
+function updateAllUI() {
+  document.getElementById('studentCount').textContent = data.students.length;
+  document.getElementById('assessmentCount').textContent = data.assessments.length;
+  document.getElementById('certCount').textContent = data.certificates.length;
+
+  const recent = data.assessments.slice().sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, 5);
+  document.getElementById('recentActivity').innerHTML = recent.length === 0 ? 'No activity' : 
+    recent.map(a => {
+      const s = data.students.find(x => x.id === a.studentId);
+      return `<div class="list-item"><div class="list-item-info"><div class="list-item-title">${s ? s.fullName : 'Unknown'}</div><div class="list-item-subtitle">${a.percent}% • ${new Date(a.date).toLocaleDateString()}</div></div></div>`;
+    }).join('');
+
+  document.getElementById('studentsList').innerHTML = data.students.length === 0 ? 'No students' :
+    data.students.map(s => {
+      const assCount = data.assessments.filter(a => a.studentId === s.id).length;
+      return `<div class="list-item"><div class="list-item-info"><div class="list-item-title">${s.name}</div><div class="list-item-subtitle">Assessments: ${assCount}</div></div></div>`;
+    }).join('');
+
+  document.getElementById('allStudentsList').innerHTML = data.students.length === 0 ? '<p style="color: #999; font-size: 13px;">No students yet. Tap "Add Student" to get started.</p>' :
+    data.students.map(s => {
+      const assCount = data.assessments.filter(a => a.studentId === s.id).length;
+      const certsCount = data.certificates.filter(c => c.studentId === s.id).length;
+      return `<div class="card" style="background: #f9f9f9; margin-bottom: 12px;"><div style="display: grid; grid-template-columns: 1fr auto; gap: 15px; align-items: flex-start;"><div><div class="list-item-title">${s.fullName}</div><div class="list-item-subtitle" style="margin-top: 8px;"><strong>Vessel:</strong> ${s.vessel} (${s.location})</div><div class="list-item-subtitle"><strong>Phone:</strong> ${s.phone}</div><div class="list-item-subtitle"><strong>Address:</strong> ${s.address.replace(/\n/g, ', ')}</div><div class="list-item-subtitle"><strong>Emergency:</strong> ${s.emergencyName} (${s.emergencyPhone})</div><div class="list-item-subtitle" style="color: #2a6b7d; margin-top: 6px;"><strong>Assessments:</strong> ${assCount} | <strong>Certificates:</strong> ${certsCount}</div></div><div style="display: grid; grid-template-columns: 1fr; gap: 8px;"><button class="btn-secondary" style="width: 100px; padding: 6px 10px; font-size: 11px; margin: 0;" onclick="editStudent('${s.id}')">Edit</button><button class="btn-danger" style="width: 100px; padding: 6px 10px; font-size: 11px; margin: 0;" onclick="deleteStudent('${s.id}')">Delete</button></div></div></div>`;
+    }).join('');
+
+  const select = document.getElementById('assessmentStudent');
+  const current = select.value;
+  select.innerHTML = '<option value="">-- Choose --</option>' + data.students.map(s => `<option value="${s.id}">${s.fullName}</option>`).join('');
+  select.value = current;
+
+  document.getElementById('progressStudent').innerHTML = '<option value="">-- Select --</option>' + data.students.map(s => `<option value="${s.id}">${s.fullName}</option>`).join('');
+  document.getElementById('voyageStudent').innerHTML = '<option value="">-- None --</option>' + data.students.map(s => `<option value="${s.id}">${s.fullName}</option>`).join('');
+
+  document.getElementById('crewList').innerHTML = data.crewMembers.length === 0 ? 'No crew members' :
+    data.crewMembers.map(c => `<div class="card" style="background: #f9f9f9; margin-bottom: 10px;"><div style="display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: flex-start;"><div><div class="list-item-title">${c.fullName}</div><div class="list-item-subtitle" style="margin-top: 6px;"><strong>Phone:</strong> ${c.phone}</div><div class="list-item-subtitle"><strong>Address:</strong> ${c.address.replace(/\n/g, ', ')}</div><div class="list-item-subtitle"><strong>Emergency:</strong> ${c.emergencyName} (${c.emergencyPhone})</div></div><button class="btn-danger" style="width: auto; padding: 8px 12px; font-size: 12px; height: fit-content;" onclick="removeCrewMember('${c.id}')">Remove</button></div></div>`).join('');
+
+  document.getElementById('crewDropdown').innerHTML = '<option value="">-- Add Crew Member --</option>' + data.crewMembers.map(c => `<option value="${c.id}">${c.fullName}</option>`).join('');
+
+  document.getElementById('voyageList').innerHTML = data.voyageLogs.length === 0 ? 'No logs' :
+    data.voyageLogs.slice().sort((a, b) => new Date(b.startDate) - new Date(a.startDate)).map(l => {
+      const s = l.studentId ? data.students.find(x => x.id === l.studentId) : null;
+      return `<div class="list-item"><div class="list-item-info"><div class="list-item-title">${l.departure} → ${l.destination}</div><div class="list-item-subtitle">${new Date(l.startDate).toLocaleDateString()} ${l.startTime} to ${l.endTime} | ${l.purpose}${s ? ' (' + s.fullName + ')' : ''}</div></div></div>`;
+    }).join('');
+
+  const now = new Date();
+  if (document.getElementById('voyageStartDate')) {
+    document.getElementById('voyageStartDate').valueAsDate = now;
+    document.getElementById('voyageEndDate').valueAsDate = now;
+  }
+}
+
+function switchTab(e, tab) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById(tab).classList.add('active');
+  e.target.classList.add('active');
+}
+
+function closeModal(id) { document.getElementById(id).classList.remove('show'); }
+function showAddStudentModal() { document.getElementById('addStudentModal').classList.add('show'); document.getElementById('newStudentName').focus(); }
+function showStartAssessmentModal() { if (data.students.length === 0) { alert('Add student first'); return; } document.getElementById('startAssessmentModal').classList.add('show'); }
+function showVoyageLogModal() { voyageCrewSelected = []; updateAllUI(); document.getElementById('voyageLogModal').classList.add('show'); toggleVoyageStudentField(); }
+
+function saveStudent() {
+  const fullName = document.getElementById('newStudentName').value.trim();
+  const phone = document.getElementById('newStudentPhone').value.trim();
+  const address = document.getElementById('newStudentAddress').value.trim();
+  const vessel = document.getElementById('newStudentVessel').value.trim();
+  const location = document.getElementById('newStudentLocation').value.trim();
+  const emergencyName = document.getElementById('newStudentEmergencyName').value.trim();
+  const emergencyPhone = document.getElementById('newStudentEmergencyPhone').value.trim();
+  
+  // Validate required fields
+  if (!fullName) { alert('⚠️ Required: Full Name'); return; }
+  if (!phone) { alert('⚠️ Required: Phone Number'); return; }
+  if (!address) { alert('⚠️ Required: Address'); return; }
+  if (!vessel) { alert('⚠️ Required: Vessel Name'); return; }
+  if (!location) { alert('⚠️ Required: Vessel Location/Home Port'); return; }
+  if (!emergencyName) { alert('⚠️ Required: Emergency Contact Name'); return; }
+  if (!emergencyPhone) { alert('⚠️ Required: Emergency Contact Phone'); return; }
+  
+  data.students.push({
+    id: Date.now().toString(),
+    fullName,
+    phone,
+    address,
+    vessel,
+    location,
+    emergencyName,
+    emergencyPhone,
+    enrolledDate: new Date().toISOString()
+  });
+  
+  saveData();
+  closeModal('addStudentModal');
+  
+  // Clear form
+  document.getElementById('newStudentName').value = '';
+  document.getElementById('newStudentPhone').value = '';
+  document.getElementById('newStudentAddress').value = '';
+  document.getElementById('newStudentVessel').value = '';
+  document.getElementById('newStudentLocation').value = '';
+  document.getElementById('newStudentEmergencyName').value = '';
+  document.getElementById('newStudentEmergencyPhone').value = '';
+}
+
+function editStudent(studentId) {
+  const student = data.students.find(s => s.id === studentId);
+  if (!student) return;
+  
+  // Populate modal with existing data
+  document.getElementById('newStudentName').value = student.fullName || '';
+  document.getElementById('newStudentPhone').value = student.phone || '';
+  document.getElementById('newStudentAddress').value = student.address || '';
+  document.getElementById('newStudentVessel').value = student.vessel || '';
+  document.getElementById('newStudentLocation').value = student.location || '';
+  document.getElementById('newStudentEmergencyName').value = student.emergencyName || '';
+  document.getElementById('newStudentEmergencyPhone').value = student.emergencyPhone || '';
+  
+  // Show modal
+  document.getElementById('addStudentModal').classList.add('show');
+  
+  // Replace save button behavior
+  const saveBtn = document.querySelector('#addStudentModal .btn-primary');
+  const originalOnclick = saveBtn.onclick;
+  saveBtn.onclick = function() {
+    const fullName = document.getElementById('newStudentName').value.trim();
+    const phone = document.getElementById('newStudentPhone').value.trim();
+    const address = document.getElementById('newStudentAddress').value.trim();
+    const vessel = document.getElementById('newStudentVessel').value.trim();
+    const location = document.getElementById('newStudentLocation').value.trim();
+    const emergencyName = document.getElementById('newStudentEmergencyName').value.trim();
+    const emergencyPhone = document.getElementById('newStudentEmergencyPhone').value.trim();
+    
+    if (!fullName) { alert('⚠️ Required: Full Name'); return; }
+    if (!phone) { alert('⚠️ Required: Phone Number'); return; }
+    if (!address) { alert('⚠️ Required: Address'); return; }
+    if (!vessel) { alert('⚠️ Required: Vessel Name'); return; }
+    if (!location) { alert('⚠️ Required: Vessel Location/Home Port'); return; }
+    if (!emergencyName) { alert('⚠️ Required: Emergency Contact Name'); return; }
+    if (!emergencyPhone) { alert('⚠️ Required: Emergency Contact Phone'); return; }
+    
+    student.fullName = fullName;
+    student.phone = phone;
+    student.address = address;
+    student.vessel = vessel;
+    student.location = location;
+    student.emergencyName = emergencyName;
+    student.emergencyPhone = emergencyPhone;
+    
+    saveData();
+    closeModal('addStudentModal');
+    saveBtn.onclick = originalOnclick;
+  };
+}
+
+function deleteStudent(studentId) {
+  const student = data.students.find(s => s.id === studentId);
+  if (!student) return;
+  
+  if (!confirm(`Delete student "${student.fullName}"? This will remove all assessments and certificates.`)) return;
+  
+  data.students = data.students.filter(s => s.id !== studentId);
+  data.assessments = data.assessments.filter(a => a.studentId !== studentId);
+  data.certificates = data.certificates.filter(c => c.studentId !== studentId);
+  saveData();
+}
+
+function showAddCrewModal() {
+  document.getElementById('crewFullName').value = '';
+  document.getElementById('crewPhone').value = '';
+  document.getElementById('crewAddress').value = '';
+  document.getElementById('crewEmergencyName').value = '';
+  document.getElementById('crewEmergencyPhone').value = '';
+  document.getElementById('addCrewModal').classList.add('show');
+  document.getElementById('crewFullName').focus();
+}
+
+function saveCrewMember() {
+  const fullName = document.getElementById('crewFullName').value.trim();
+  const phone = document.getElementById('crewPhone').value.trim();
+  const address = document.getElementById('crewAddress').value.trim();
+  const emergencyName = document.getElementById('crewEmergencyName').value.trim();
+  const emergencyPhone = document.getElementById('crewEmergencyPhone').value.trim();
+  
+  if (!fullName || !phone || !address || !emergencyName || !emergencyPhone) {
+    alert('Fill all fields');
+    return;
+  }
+  
+  data.crewMembers.push({
+    id: Date.now().toString(),
+    fullName,
+    phone,
+    address,
+    emergencyName,
+    emergencyPhone
+  });
+  
+  saveData();
+  closeModal('addCrewModal');
+}
+
+function removeCrewMember(id) {
+  if (confirm('Remove crew member?')) {
+    data.crewMembers = data.crewMembers.filter(c => c.id !== id);
+    saveData();
+  }
+}
+
+function addCrewToVoyage() {
+  const crewId = document.getElementById('crewDropdown').value;
+  if (!crewId) return;
+  if (!voyageCrewSelected.includes(crewId)) {
+    voyageCrewSelected.push(crewId);
+  }
+  document.getElementById('crewDropdown').value = '';
+  updateCrewDisplay();
+}
+
+function updateCrewDisplay() {
+  const display = document.getElementById('selectedCrewDisplay');
+  display.innerHTML = voyageCrewSelected.length === 0 ? 'No crew selected' :
+    voyageCrewSelected.map(id => {
+      const crew = data.crewMembers.find(c => c.id === id);
+      return `<div class="crew-badge">${crew ? crew.fullName : 'Unknown'}<span class="remove" onclick="removeCrewFromVoyage('${id}')">×</span></div>`;
+    }).join('');
+}
+
+function removeCrewFromVoyage(id) {
+  voyageCrewSelected = voyageCrewSelected.filter(c => c !== id);
+  updateCrewDisplay();
+}
+
+function toggleVoyageStudentField() {
+  const purpose = document.getElementById('voyagePurpose').value;
+  const container = document.getElementById('studentFieldContainer');
+  container.style.display = purpose === 'instruction' ? 'block' : 'none';
+}
+
+function startAssessment() {
+  const studentId = document.getElementById('assessmentStudent').value;
+  const type = document.getElementById('assessmentType').value;
+  const vessel = document.getElementById('assessmentVessel').value.trim();
+  if (!studentId || !vessel) { alert('Fill all fields'); return; }
+
+  currentAssessment = {
+    id: Date.now().toString(),
+    studentId,
+    type,
+    vessel,
+    date: new Date().toISOString(),
+    scores: {},
+    notes: {},
+    currentIndex: 0
+  };
+
+  document.getElementById('dashboard').classList.remove('active');
+  document.getElementById('assessment').classList.add('active');
+  closeModal('startAssessmentModal');
+  renderCompetency();
+}
+
+function renderCompetency() {
+  const type = currentAssessment.type;
+  const comps = Object.values(competencies).filter(c => !(type === 'powerboat' && c.sailOnly));
+  const current = comps[currentAssessment.currentIndex];
+  const progress = Math.round(((currentAssessment.currentIndex + 1) / comps.length) * 100);
+
+  let html = `
+    <div class="card">
+      <h3>${current.code} — ${current.title}</h3>
+      <p style="color: #999; font-size: 12px;">Item ${currentAssessment.currentIndex + 1} / ${comps.length}</p>
+      <div class="progress-bar"><div class="progress-fill" style="width: ${progress}%"></div></div>
+
+      <h3 style="margin-top: 15px;">Score (1-5)</h3>
+      <div class="score-buttons">
+        ${[1,2,3,4,5].map(s => `<button class="score-btn ${currentAssessment.scores[current.code] === s ? 'selected' : ''}" onclick="scoreIt('${current.code}', ${s})">${s}</button>`).join('')}
+      </div>
+
+      <label>Notes</label>
+      <textarea id="noteField">${currentAssessment.notes[current.code] || ''}</textarea>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+        ${currentAssessment.currentIndex > 0 ? `<button class="btn-secondary" onclick="prevComp()">← Previous</button>` : '<div></div>'}
+        ${currentAssessment.currentIndex < comps.length - 1 ? `<button class="btn-primary" onclick="nextComp()">Next →</button>` : `<button class="btn-success" onclick="finishAssessment()">Finish</button>`}
+      </div>
+    </div>
+  `;
+
+  document.getElementById('assessmentContent').innerHTML = html;
+  document.getElementById('noteField').addEventListener('change', (e) => {
+    currentAssessment.notes[current.code] = e.target.value;
+  });
+}
+
+function scoreIt(code, score) {
+  currentAssessment.scores[code] = score;
+  renderCompetency();
+}
+
+function nextComp() {
+  const type = currentAssessment.type;
+  const comps = Object.values(competencies).filter(c => !(type === 'powerboat' && c.sailOnly));
+  if (currentAssessment.currentIndex < comps.length - 1) {
+    currentAssessment.currentIndex++;
+    renderCompetency();
+  }
+}
+
+function prevComp() {
+  if (currentAssessment.currentIndex > 0) {
+    currentAssessment.currentIndex--;
+    renderCompetency();
+  }
+}
+
+function finishAssessment() {
+  const type = currentAssessment.type;
+  const comps = Object.values(competencies).filter(c => !(type === 'powerboat' && c.sailOnly));
+  const totalScore = Object.values(currentAssessment.scores).reduce((a, b) => a + b, 0);
+  const maxScore = comps.length * 5;
+  const percent = Math.round((totalScore / maxScore) * 100);
+
+  currentAssessment.totalScore = totalScore;
+  currentAssessment.maxScore = maxScore;
+  currentAssessment.percent = percent;
+  currentAssessment.passed = percent >= 70;
+
+  data.assessments.push(currentAssessment);
+
+  const deficiencies = [];
+  const strengths = [];
+  comps.forEach(comp => {
+    const score = currentAssessment.scores[comp.code] || 0;
+    if (score < 3) {
+      deficiencies.push({ code: comp.code, title: comp.title, score });
+    } else if (score >= 4) {
+      strengths.push({ code: comp.code, title: comp.title, score });
+    }
+  });
+
+  if (currentAssessment.passed) {
+    data.certificates.push({
+      id: currentAssessment.id,
+      studentId: currentAssessment.studentId,
+      type: currentAssessment.type,
+      vessel: currentAssessment.vessel,
+      date: currentAssessment.date,
+      score: percent,
+      strengths,
+      deficiencies
+    });
+  }
+
+  saveData();
+
+  const student = data.students.find(s => s.id === currentAssessment.studentId);
+  let html = `
+    <div class="card">
+      <h2>${student.fullName} — Assessment Results</h2>
+      <div class="status ${currentAssessment.passed ? 'pass' : 'fail'}">${percent}% — ${currentAssessment.passed ? 'PASSED ✓' : 'NEEDS INSTRUCTION'}</div>
+      <p><strong>Score:</strong> ${totalScore} / ${maxScore}</p>
+
+      ${strengths.length > 0 ? `
+        <h3 style="color: var(--success);">Strengths</h3>
+        ${strengths.map(s => `<div style="background: #e8f5e9; padding: 10px; margin: 8px 0; border-radius: 6px; font-size: 13px;"><strong>${s.code}</strong> — ${s.title} (${s.score}/5)</div>`).join('')}
+      ` : ''}
+
+      ${deficiencies.length > 0 ? `
+        <h3 style="margin-top: 15px; color: var(--danger);">Areas for Training</h3>
+        ${deficiencies.map(d => `<div style="background: #ffebee; padding: 10px; margin: 8px 0; border-radius: 6px; font-size: 13px;"><strong>${d.code}</strong> — ${d.title} (${d.score}/5)</div>`).join('')}
+      ` : ''}
+
+      ${currentAssessment.passed ? `
+        <button class="btn-success" style="margin-top: 20px;" onclick="downloadCertificate('${currentAssessment.id}', '${student.fullName}')">📜 Download Certificate</button>
+      ` : ''}
+
+      <button class="btn-primary" style="margin-top: 10px;" onclick="backToDashboard()">Back to Dashboard</button>
+    </div>
+  `;
+
+  document.getElementById('assessmentContent').innerHTML = html;
+  window.lastAssessment = currentAssessment;
+}
+
+function downloadCertificate(assessmentId, studentName) {
+  const assessment = data.assessments.find(a => a.id === assessmentId);
+  const cert = data.certificates.find(c => c.id === assessmentId);
+  const typeTitle = assessment.type === 'sailing' ? 'SAILING SEAMANSHIP' : 'POWERBOAT SEAMANSHIP';
+
+  let html = `<!DOCTYPE html>
+<html><head><meta charset="UTF-8"><title>Certificate</title>
+<style>
+body { font-family: Georgia, serif; text-align: center; margin: 40px; }
+.cert { border: 3px solid #0d1b2a; padding: 60px 40px; max-width: 800px; margin: 0 auto; }
+h1 { color: #0d1b2a; font-size: 28px; margin: 20px 0; }
+.subtitle { color: #2a6b7d; font-size: 16px; font-weight: bold; margin: 10px 0; }
+.student { font-size: 24px; font-weight: bold; margin: 30px 0; border-bottom: 2px solid #0d1b2a; padding-bottom: 10px; }
+.vessel { font-size: 12px; margin: 20px 0; color: #555; }
+.competencies { font-size: 12px; text-align: left; margin: 30px 0; padding: 20px; background: #f9f9f9; border-left: 3px solid #2a6b7d; }
+.comp-item { margin: 8px 0; }
+.signature { margin-top: 40px; padding-top: 20px; border-top: 1px solid #0d1b2a; }
+</style></head><body>
+<div class="cert">
+<h1>⚓ CERTIFICATE OF COMPETENCY</h1>
+<div class="subtitle">${typeTitle}</div>
+<p>This certifies that</p>
+<div class="student">${studentName}</div>
+<p>has demonstrated competency in the following seamanship competencies aboard</p>
+<div class="vessel"><strong>${assessment.vessel}</strong></div>
+
+<h3>DEMONSTRATED COMPETENCIES</h3>
+<div class="competencies">
+${cert.strengths && cert.strengths.length > 0 ? cert.strengths.map(s => `<div class="comp-item">✓ <strong>${s.code}</strong> — ${s.title}</div>`).join('') : '<div class="comp-item">Competencies assessed and demonstrated</div>'}
+</div>
+
+${cert.deficiencies && cert.deficiencies.length > 0 ? `
+<h3 style="color: #c62828;">AREAS FOR CONTINUED DEVELOPMENT</h3>
+<div class="competencies" style="background: #fff3cd; border-left-color: #ff9800;">
+${cert.deficiencies.map(d => `<div class="comp-item">→ <strong>${d.code}</strong> — ${d.title} (Score: ${d.score}/5)</div>`).join('')}
+</div>
+` : ''}
+
+<div class="signature">
+<strong>Date of Assessment:</strong> ${new Date(assessment.date).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}<br/>
+<strong>Overall Score:</strong> ${assessment.percent}%<br/><br/>
+<p style="margin: 30px 0; border-top: 2px solid #000; padding-top: 20px;">
+<strong>Captain Cavin O'Neal</strong><br/>
+USCG Licensed Master Captain<br/>
+License No. 8671912<br/>
+Real seamanship is taught underway.<br/>
+501.314.8286
+</p>
+</div>
+</div>
+</body></html>`;
+
+  const blob = new Blob([html], { type: 'text/html' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `Certificate_${studentName.replace(/\s+/g, '_')}_${new Date().toISOString().slice(0, 10)}.html`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+function showProgress() {
+  const studentId = document.getElementById('progressStudent').value;
+  if (!studentId) { document.getElementById('progressContent').innerHTML = 'Select a student'; return; }
+
+  const student = data.students.find(s => s.id === studentId);
+  const assessments = data.assessments.filter(a => a.studentId === studentId).sort((a, b) => new Date(a.date) - new Date(b.date));
+  const certificates = data.certificates.filter(c => c.studentId === studentId);
+
+  let html = `<h3>${student.fullName}</h3><p><strong>Assessments:</strong> ${assessments.length} | <strong>Certificates:</strong> ${certificates.length}</p>`;
+
+  if (assessments.length > 0) {
+    html += '<h4 style="margin-top: 20px;">History</h4>';
+    assessments.forEach(a => {
+      html += `<div class="list-item"><div class="list-item-info"><div class="list-item-title">${a.type === 'sailing' ? '⛵ Sailing' : '⚙️ Powerboat'}</div><div class="list-item-subtitle">${a.percent}% • ${new Date(a.date).toLocaleDateString()}</div></div></div>`;
+    });
+  }
+
+  document.getElementById('progressContent').innerHTML = html;
+}
+
+function saveVoyageLog() {
+  const startDate = document.getElementById('voyageStartDate').value;
+  const startTime = document.getElementById('voyageStartTime').value;
+  const endDate = document.getElementById('voyageEndDate').value;
+  const endTime = document.getElementById('voyageEndTime').value;
+  const departure = document.getElementById('voyageDeparture').value.trim();
+  const destination = document.getElementById('voyageDestination').value.trim();
+  const purpose = document.getElementById('voyagePurpose').value;
+
+  if (!startDate || !startTime || !departure || !destination) { alert('Fill required fields (date, time, locations)'); return; }
+
+  const log = {
+    id: Date.now().toString(),
+    startDate,
+    startTime,
+    endDate: endDate || startDate,
+    endTime: endTime || startTime,
+    departure,
+    destination,
+    waypoints: document.getElementById('voyageWaypoints').value,
+    fuelBurned: parseFloat(document.getElementById('voyageFuel').value) || 0,
+    engineHours: parseFloat(document.getElementById('voyageEngineHours').value) || 0,
+    wind: document.getElementById('voyageWind').value,
+    seas: document.getElementById('voyageSeas').value,
+    purpose,
+    studentId: purpose === 'instruction' ? (document.getElementById('voyageStudent').value || null) : null,
+    crew: voyageCrewSelected,
+    notes: document.getElementById('voyageNotes').value
+  };
+
+  data.voyageLogs.push(log);
+  saveData();
+  closeModal('voyageLogModal');
+  alert('Voyage log saved!');
+}
+
+function backToDashboard() {
+  document.getElementById('assessment').classList.remove('active');
+  document.getElementById('dashboard').classList.add('active');
+  currentAssessment = null;
+}
+
+loadData();
+</script>
+
+</body>
+</html>
